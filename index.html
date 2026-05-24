@@ -1,0 +1,3527 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"
+    />
+    <meta name="theme-color" content="#000000" />
+    <title>TIC_TAC_TOE.exe</title>
+    <style>
+      :root {
+        --green: #00ff41;
+        --green-dim: #00a82b;
+        --green-dark: #003010;
+        --red: #ff2020;
+        --red-dim: #800000;
+        --win-gray: #c0c0c0;
+        --win-blue: #000080;
+        --win-teal: #008080;
+        --black: #000;
+        --off-white: #e8e8e8;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+        font-family: "Courier New", monospace;
+        touch-action: manipulation;
+      }
+      #crt-wrap {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(ellipse at 50% 50%, #080808 0%, #000 100%);
+      }
+      #mon {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        max-width: 480px;
+        background: #000;
+        overflow: hidden;
+      }
+      @media (min-width: 600px) {
+        #mon {
+          width: 430px;
+          height: 740px;
+          border-radius: 14px;
+          border: 3px solid #222;
+          box-shadow:
+            0 0 80px rgba(0, 255, 65, 0.18),
+            0 0 160px rgba(0, 255, 65, 0.06),
+            inset 0 0 50px rgba(0, 0, 0, 0.9);
+        }
+      }
+      #mon::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(0, 0, 0, 0.13) 2px,
+          rgba(0, 0, 0, 0.13) 4px
+        );
+        pointer-events: none;
+        z-index: 9000;
+        animation: scanMove 10s linear infinite;
+      }
+      @keyframes scanMove {
+        to {
+          background-position: 0 40px;
+        }
+      }
+      #mon::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 55%,
+          rgba(0, 0, 0, 0.75) 100%
+        );
+        pointer-events: none;
+        z-index: 9001;
+      }
+      .flicker {
+        animation: flk 0.12s ease infinite;
+      }
+      @keyframes flk {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        91% {
+          opacity: 1;
+        }
+        92% {
+          opacity: 0.93;
+        }
+        93% {
+          opacity: 1;
+        }
+        97% {
+          opacity: 0.96;
+        }
+        98% {
+          opacity: 1;
+        }
+      }
+      #bg-canvas {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
+      .ripple {
+        position: fixed;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: rgba(0, 255, 65, 0.25);
+        pointer-events: none;
+        z-index: 9999;
+        transform: translate(-50%, -50%) scale(0);
+        animation: rpl 0.55s ease-out forwards;
+      }
+      @keyframes rpl {
+        to {
+          transform: translate(-50%, -50%) scale(3.5);
+          opacity: 0;
+        }
+      }
+      .ripple-red {
+        background: rgba(255, 0, 0, 0.35);
+      }
+
+      /* CINEMATIC SUBTITLE SYSTEM */
+      #subtitle-layer {
+        position: absolute;
+        top: 45px; /* Moved to top to avoid overlapping gameplay */
+        left: 0;
+        right: 0;
+        z-index: 8800;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 0 16px;
+      }
+      .subtitle {
+        max-width: min(340px, 88%);
+        background: rgba(0, 0, 0, 0.78);
+        border-left: 2px solid rgba(255, 255, 255, 0.08);
+        color: rgba(240, 240, 240, 0.88);
+        font-size: 11.5px;
+        font-family: "Courier New", monospace;
+        padding: 6px 14px 7px;
+        line-height: 1.55;
+        text-align: center;
+        letter-spacing: 0.3px;
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        opacity: 0;
+        transform: translateY(4px);
+        transition:
+          opacity 0.5s ease,
+          transform 0.5s ease;
+        position: relative;
+        overflow: hidden;
+      }
+      .subtitle.visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .subtitle.leaving {
+        opacity: 0;
+        transform: translateY(-4px);
+        transition:
+          opacity 0.8s ease,
+          transform 0.8s ease;
+      }
+      .subtitle.phase1 {
+        border-left-color: rgba(180, 180, 180, 0.3);
+        color: rgba(210, 210, 210, 0.82);
+      }
+      .subtitle.phase2 {
+        border-left-color: rgba(0, 255, 65, 0.25);
+        color: rgba(200, 240, 200, 0.85);
+      }
+      .subtitle.phase3 {
+        border-left-color: rgba(180, 100, 255, 0.3);
+        color: rgba(220, 200, 255, 0.88);
+      }
+      .subtitle.phase4 {
+        border-left-color: rgba(255, 30, 30, 0.4);
+        color: rgba(255, 180, 180, 0.92);
+        font-weight: bold;
+        letter-spacing: 0.8px;
+      }
+      .subtitle.phase4-scream {
+        border-left-color: rgba(255, 0, 0, 0.7);
+        color: #fff;
+        background: rgba(40, 0, 0, 0.85);
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 1.5px;
+        text-shadow: 0 0 8px rgba(255, 0, 0, 0.5);
+        animation: subtitleShake 0.15s ease infinite;
+      }
+      @keyframes subtitleShake {
+        25% {
+          transform: translateX(2px);
+        }
+        75% {
+          transform: translateX(-2px);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+      .sub-cursor {
+        display: inline-block;
+        width: 6px;
+        height: 11px;
+        background: rgba(255, 255, 255, 0.6);
+        vertical-align: middle;
+        margin-left: 2px;
+        animation: subcursor 0.55s step-end infinite;
+      }
+      .subtitle.phase4 .sub-cursor,
+      .subtitle.phase4-scream .sub-cursor {
+        background: rgba(255, 80, 80, 0.8);
+      }
+      @keyframes subcursor {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+      .subtitle.glitching {
+        animation: subGlitch 0.12s ease 3;
+      }
+      @keyframes subGlitch {
+        25% {
+          transform: translate(3px, 0) skewX(0.5deg);
+          filter: hue-rotate(30deg);
+        }
+        50% {
+          transform: translate(-3px, 0) skewX(-0.5deg);
+          filter: brightness(1.3);
+        }
+        75% {
+          transform: translate(1px, 0);
+        }
+        100% {
+          transform: none;
+          filter: none;
+        }
+      }
+      #narrator {
+        display: none;
+      }
+
+      /* POWER SCREEN */
+      #power-screen {
+        position: absolute;
+        inset: 0;
+        z-index: 200;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 32px;
+        background: #000;
+      }
+      #room-bg {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 70%,
+          #0c0700 0%,
+          #060400 40%,
+          #000 100%
+        );
+      }
+      .mote {
+        position: absolute;
+        border-radius: 50%;
+        background: rgba(255, 255, 200, 0.35);
+        pointer-events: none;
+        animation: moteFloat linear infinite;
+      }
+      @keyframes moteFloat {
+        0% {
+          transform: translateY(0) translateX(0);
+          opacity: 0;
+        }
+        10% {
+          opacity: 1;
+        }
+        90% {
+          opacity: 0.4;
+        }
+        100% {
+          transform: translateY(-300px) translateX(30px);
+          opacity: 0;
+        }
+      }
+      .desk-wrap {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        z-index: 2;
+      }
+      .mon-shell {
+        width: min(240px, 64vw);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .mon-bezel {
+        width: 100%;
+        background: linear-gradient(135deg, #161616, #0a0a0a);
+        border: 3px solid #1c1c1c;
+        border-radius: 8px 8px 2px 2px;
+        padding: 8px;
+        box-shadow:
+          inset 0 0 20px rgba(0, 0, 0, 0.8),
+          0 2px 8px rgba(0, 0, 0, 0.9);
+      }
+      .mon-screen {
+        background: #000;
+        aspect-ratio: 4/3;
+        border: 2px inset #111;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .mon-screen-glow {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(0, 20, 0, 0.4) 0%,
+          transparent 70%
+        );
+        animation: screenPulse 4s ease-in-out infinite;
+      }
+      @keyframes screenPulse {
+        0%,
+        100% {
+          opacity: 0.3;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      .mon-neck {
+        width: 40%;
+        height: 12px;
+        background: linear-gradient(to bottom, #141414, #0a0a0a);
+        margin: 0 auto;
+      }
+      .mon-foot {
+        width: 65%;
+        height: 6px;
+        background: #111;
+        border-radius: 3px;
+        margin: 0 auto;
+      }
+      #pwr-btn {
+        position: absolute;
+        bottom: 10px;
+        right: 14px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #111;
+        border: 2px solid #2a2a2a;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      #pwr-btn.on {
+        background: #003300;
+        box-shadow:
+          0 0 8px #00ff41,
+          0 0 16px #00ff41;
+      }
+      .desk-top {
+        width: min(300px, 80vw);
+        height: 8px;
+        background: linear-gradient(to bottom, #1a0e00, #0d0700);
+        border-radius: 2px;
+        margin-top: -2px;
+      }
+      .desk-front {
+        width: min(300px, 80vw);
+        height: 16px;
+        background: linear-gradient(to bottom, #0d0700, #080400);
+        border-radius: 0 0 4px 4px;
+      }
+      .desk-items {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        padding: 4px 16px;
+        width: min(300px, 80vw);
+      }
+      .sticky {
+        width: 44px;
+        height: 38px;
+        background: #ffffaa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 5.5px;
+        color: #333;
+        text-align: center;
+        line-height: 1.4;
+        padding: 3px;
+        transform: rotate(-4deg);
+        box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.6);
+      }
+      .cup {
+        font-size: 22px;
+        filter: brightness(0.25) sepia(1);
+      }
+      .kbd {
+        flex: 1;
+        height: 18px;
+        background: #0d0d0d;
+        border: 1px solid #1a1a1a;
+        border-radius: 2px;
+        display: grid;
+        grid-template-rows: repeat(2, 1fr);
+        gap: 2px;
+        padding: 2px 4px;
+      }
+      .krow {
+        display: flex;
+        gap: 1px;
+      }
+      .k {
+        width: 7px;
+        height: 4px;
+        background: #1a1a1a;
+        border-radius: 1px;
+      }
+      #tap-hint {
+        color: rgba(255, 255, 255, 0.28);
+        font-size: 11px;
+        font-family: "Courier New", monospace;
+        animation: hint 2.2s ease infinite;
+        text-align: center;
+        z-index: 2;
+      }
+      @keyframes hint {
+        0%,
+        100% {
+          opacity: 0.28;
+        }
+        50% {
+          opacity: 0.9;
+        }
+      }
+
+      /* BOOT */
+      #boot-screen {
+        position: absolute;
+        inset: 0;
+        background: #000;
+        color: var(--green);
+        font-size: 11.5px;
+        line-height: 1.65;
+        padding: 14px;
+        padding-top: max(14px, env(safe-area-inset-top));
+        overflow: hidden;
+        z-index: 150;
+        display: none;
+      }
+      .corrupt-boot {
+        color: #f0f;
+        font-size: 10px;
+        animation: cflash 0.07s ease forwards;
+      }
+      @keyframes cflash {
+        0% {
+          opacity: 1;
+        }
+        60% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      /* HELLO */
+      #hello-screen {
+        position: absolute;
+        inset: 0;
+        background: #000;
+        z-index: 160;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 10px;
+        padding: 24px;
+      }
+      #hello-text {
+        color: var(--green);
+        font-size: 16px;
+        text-align: center;
+        line-height: 2.2;
+      }
+
+      /* DESKTOP */
+      #desktop {
+        position: absolute;
+        inset: 0;
+        display: none;
+        z-index: 50;
+        overflow: hidden;
+      }
+      #wallpaper {
+        position: absolute;
+        inset: 0;
+        transition: background 3s ease;
+        background: linear-gradient(
+          140deg,
+          #007070 0%,
+          #005555 60%,
+          #003535 100%
+        );
+      }
+      #wallpaper.p2 {
+        background: linear-gradient(
+          140deg,
+          #004444 0%,
+          #002020 60%,
+          #000808 100%
+        );
+      }
+      #wallpaper.p3 {
+        background: linear-gradient(140deg, #1a0008 0%, #080010 60%, #000 100%);
+      }
+      #wallpaper.p4 {
+        background: #000;
+      }
+      #wface {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 180px;
+        color: rgba(255, 255, 255, 0);
+        pointer-events: none;
+        transition:
+          color 5s ease,
+          text-shadow 5s ease;
+        line-height: 1;
+        user-select: none;
+      }
+      #wface.visible {
+        color: rgba(255, 255, 255, 0.05);
+        text-shadow: 0 0 60px rgba(255, 255, 255, 0.04);
+      }
+      #wface.bright {
+        color: rgba(255, 255, 255, 0.12);
+        text-shadow: 0 0 40px rgba(255, 100, 100, 0.1);
+      }
+      #room-canvas {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      /* ICONS */
+      #icons {
+        position: absolute;
+        top: max(16px, env(safe-area-inset-top));
+        left: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        z-index: 10;
+      }
+      .ico {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        width: 66px;
+        padding: 6px;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: background 0.1s;
+      }
+      .ico:active,
+      .ico.sel {
+        background: rgba(0, 0, 128, 0.55);
+      }
+      .ico-img {
+        font-size: 30px;
+        line-height: 1;
+        filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+        transition:
+          transform 0.2s,
+          filter 0.3s;
+      }
+      .ico:active .ico-img {
+        transform: scale(0.9);
+      }
+      .ico-lbl {
+        color: #fff;
+        font-size: 9.5px;
+        text-align: center;
+        text-shadow:
+          1px 1px 2px #000,
+          -1px -1px 2px #000;
+        line-height: 1.3;
+        word-break: break-word;
+      }
+      #ico-shutdown {
+        display: none;
+      }
+      #ico-shutdown .ico-img {
+        filter: drop-shadow(0 0 6px rgba(255, 0, 0, 0.5));
+      }
+
+      /* TASKBAR */
+      #tbar {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 46px;
+        background: var(--win-gray);
+        border-top: 2px solid #fff;
+        display: flex;
+        align-items: center;
+        padding: 0 6px;
+        gap: 6px;
+        z-index: 200;
+        padding-bottom: max(0px, env(safe-area-inset-bottom));
+      }
+      #start-btn {
+        background: var(--win-gray);
+        border: 2px outset #fff;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: bold;
+        font-family: "Courier New", monospace;
+        cursor: pointer;
+        color: #000;
+        min-width: 62px;
+      }
+      #start-btn:active {
+        border-style: inset;
+      }
+      .tbar-win {
+        background: var(--win-gray);
+        border: 2px outset #fff;
+        padding: 3px 8px;
+        font-size: 10px;
+        font-family: "Courier New", monospace;
+        cursor: pointer;
+        color: #000;
+        max-width: 110px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .tbar-win:active {
+        border-style: inset;
+      }
+      #tbar-clock {
+        margin-left: auto;
+        font-size: 10px;
+        padding: 3px 6px;
+        border: 1px inset #808080;
+        background: var(--win-gray);
+        color: #000;
+        font-family: "Courier New", monospace;
+        min-width: 46px;
+        text-align: center;
+      }
+      #mute-btn {
+        font-size: 15px;
+        cursor: pointer;
+        padding: 3px 7px;
+        background: var(--win-gray);
+        border: 2px outset #fff;
+      }
+      #mute-btn:active {
+        border-style: inset;
+      }
+
+      /* WINDOWS */
+      .win {
+        position: absolute;
+        background: var(--win-gray);
+        border: 2px outset #fff;
+        box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55);
+        z-index: 500;
+        font-family: "Courier New", monospace;
+        min-width: 260px;
+        max-width: min(340px, 92vw);
+      }
+      .wtitle {
+        background: var(--win-blue);
+        color: #fff;
+        padding: 5px 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: bold;
+      }
+      .wtitle.red {
+        background: #800000;
+      }
+      .wcls {
+        background: var(--win-gray);
+        color: #000;
+        border: 1px outset #fff;
+        width: 17px;
+        height: 17px;
+        font-size: 10px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+      }
+      .wcls:active {
+        border-style: inset;
+      }
+      .wbody {
+        padding: 12px;
+        font-size: 11px;
+        color: #000;
+        line-height: 1.65;
+      }
+      .wbtn {
+        background: var(--win-gray);
+        border: 2px outset #fff;
+        padding: 5px 18px;
+        font-size: 11px;
+        cursor: pointer;
+        font-family: "Courier New", monospace;
+        color: #000;
+      }
+      .wbtn:active {
+        border-style: inset;
+      }
+      #win-login {
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+      #name-inp {
+        width: 100%;
+        padding: 4px 6px;
+        border: 1px inset #808080;
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        background: #fff;
+        color: #000;
+        margin: 8px 0;
+      }
+      #win-notes {
+        top: 56px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(300px, 90vw);
+      }
+      #notes-body {
+        max-height: 260px;
+        overflow-y: auto;
+        background: #ffffcc;
+        border: 1px inset #808080;
+        padding: 8px;
+        font-size: 11px;
+        line-height: 1.85;
+        white-space: pre-wrap;
+        color: #000;
+      }
+      #notes-body::-webkit-scrollbar {
+        width: 7px;
+      }
+      #notes-body::-webkit-scrollbar-thumb {
+        background: #888;
+        border: 1px outset #aaa;
+      }
+      #win-error {
+        top: 28%;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      /* GAME */
+      #win-game {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(310px, 92vw);
+        z-index: 600;
+        display: none;
+      }
+      #game-inner {
+        padding: 10px;
+      }
+      #bot-chat {
+        background: #ffffcc;
+        border: 1px inset #808080;
+        padding: 7px 10px;
+        font-size: 11px;
+        color: #000;
+        min-height: 40px;
+        margin-bottom: 8px;
+        line-height: 1.55;
+        position: relative;
+        overflow: hidden;
+      }
+      #bot-typing {
+        display: inline-block;
+        width: 4px;
+        height: 11px;
+        background: #000;
+        vertical-align: middle;
+        animation: blink 0.7s step-end infinite;
+        margin-left: 2px;
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+      #scores {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+        color: #000;
+        margin-bottom: 7px;
+        padding: 0 2px;
+      }
+      #board {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 3px;
+        margin-bottom: 7px;
+        width: 100%;
+      }
+      .cell {
+        background: #fff;
+        border: 2px inset #808080;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        aspect-ratio: 1;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        transition: background 0.08s;
+      }
+      .cell:active {
+        background: #ddd;
+        border-style: outset;
+      }
+      .cell.X {
+        color: #000080;
+      }
+      .cell.O {
+        color: #800000;
+      }
+      .cell-inner {
+        font-size: clamp(28px, 9vw, 38px);
+        font-weight: bold;
+        line-height: 1;
+        transition:
+          transform 0.15s,
+          color 0.3s;
+      }
+      .cell.win-hi {
+        background: #ffff88 !important;
+        animation: wink 0.4s ease infinite;
+      }
+      @keyframes wink {
+        0%,
+        100% {
+          background: #ffff88;
+        }
+        50% {
+          background: #ffe000;
+        }
+      }
+      .cell.glitch {
+        animation: cellGl 0.18s ease;
+      }
+      @keyframes cellGl {
+        25% {
+          transform: translate(3px, -2px);
+          filter: hue-rotate(90deg);
+        }
+        50% {
+          transform: translate(-3px, 3px);
+          filter: invert(1);
+        }
+        75% {
+          transform: translate(2px, 2px);
+          filter: hue-rotate(-90deg);
+        }
+        100% {
+          transform: none;
+          filter: none;
+        }
+      }
+      @keyframes drawX {
+        from {
+          clip-path: polygon(0 0, 0 0, 0 0, 0 0);
+        }
+        to {
+          clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+        }
+      }
+      @keyframes drawO {
+        from {
+          transform: scale(0) rotate(-90deg);
+        }
+        to {
+          transform: scale(1) rotate(0deg);
+        }
+      }
+      .cell.X .cell-inner {
+        animation: drawX 0.2s ease forwards;
+      }
+      .cell.O .cell-inner {
+        animation: drawO 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      }
+      #game-status {
+        text-align: center;
+        font-size: 11px;
+        color: #000;
+        margin-bottom: 5px;
+        min-height: 15px;
+      }
+      #new-game-btn {
+        width: 100%;
+        background: var(--win-gray);
+        border: 2px outset #fff;
+        padding: 7px;
+        font-size: 11px;
+        cursor: pointer;
+        font-family: "Courier New", monospace;
+        color: #000;
+        display: none;
+      }
+      #new-game-btn:active {
+        border-style: inset;
+      }
+
+      /* NOTIFICATION */
+      #notif {
+        position: absolute;
+        bottom: 52px;
+        right: 8px;
+        width: min(230px, 85vw);
+        background: var(--win-gray);
+        border: 2px outset #fff;
+        padding: 9px;
+        font-size: 10px;
+        color: #000;
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
+        z-index: 800;
+        display: none;
+      }
+      .notif-title {
+        font-weight: bold;
+        border-bottom: 1px solid #808080;
+        padding-bottom: 4px;
+        margin-bottom: 5px;
+      }
+      @keyframes slideIn {
+        from {
+          transform: translateX(110%);
+          opacity: 0;
+        }
+        to {
+          transform: none;
+          opacity: 1;
+        }
+      }
+
+      /* WHISPER / GHOST */
+      #whisper {
+        position: absolute;
+        bottom: 54px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        color: rgba(255, 255, 255, 0.28);
+        font-size: 10px;
+        pointer-events: none;
+        z-index: 700;
+        opacity: 0;
+        transition: opacity 1.2s;
+        font-style: italic;
+      }
+      #ghost-txt {
+        position: fixed;
+        pointer-events: none;
+        color: rgba(0, 255, 65, 0.12);
+        font-size: 10px;
+        z-index: 8999;
+        white-space: nowrap;
+        display: none;
+      }
+
+      /* CORRUPTION */
+      #corrupt-ov {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 8000;
+        display: none;
+      }
+      .cline {
+        position: absolute;
+        height: 2px;
+        width: 100%;
+        animation: clineAnim 0.35s ease forwards;
+      }
+      @keyframes clineAnim {
+        0% {
+          opacity: 1;
+          transform: scaleX(1);
+        }
+        50% {
+          opacity: 0.8;
+          transform: scaleX(0.8) translateX(5%);
+        }
+        100% {
+          opacity: 0;
+          transform: scaleX(1.1) translateX(-5%);
+        }
+      }
+      .vhs {
+        position: absolute;
+        inset: 0;
+        mix-blend-mode: screen;
+        animation: vhsAnim 0.12s ease forwards;
+        z-index: 8001;
+      }
+      @keyframes vhsAnim {
+        25% {
+          background: rgba(255, 0, 0, 0.06);
+          transform: translateX(4px);
+        }
+        50% {
+          background: rgba(0, 0, 255, 0.06);
+          transform: translateX(-4px);
+        }
+        75% {
+          background: rgba(0, 255, 0, 0.04);
+          transform: translateX(2px);
+        }
+        100% {
+          background: transparent;
+          transform: none;
+        }
+      }
+
+      /* JUMPSCARE */
+      #jscare {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: none;
+        background: #000;
+        overflow: hidden;
+      }
+      #jface {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        animation: jfaceGl 0.08s ease infinite;
+      }
+      @keyframes jfaceGl {
+        25% {
+          transform: translate(-4px, 2px) skewX(0.5deg);
+        }
+        50% {
+          transform: translate(4px, -2px) skewX(-0.5deg);
+        }
+        75% {
+          transform: translate(-2px, -3px);
+        }
+        100% {
+          transform: none;
+        }
+      }
+      .j-noise {
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(255, 0, 0, 0.25) 2px,
+          rgba(255, 0, 0, 0.25) 3px
+        );
+        animation: jnoise 0.04s linear infinite;
+        mix-blend-mode: overlay;
+      }
+      @keyframes jnoise {
+        0% {
+          background-position: 0 0;
+        }
+        100% {
+          background-position: 0 60px;
+        }
+      }
+      .j-static {
+        position: absolute;
+        inset: 0;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+        animation: staticMove 0.06s linear infinite;
+        mix-blend-mode: screen;
+      }
+      @keyframes staticMove {
+        to {
+          background-position: 200px 200px;
+        }
+      }
+      .j-flash {
+        position: absolute;
+        inset: 0;
+        animation: jflash 0.35s ease forwards;
+      }
+      @keyframes jflash {
+        0% {
+          background: rgba(255, 0, 0, 0.9);
+        }
+        15% {
+          background: rgba(255, 255, 255, 1);
+        }
+        30% {
+          background: rgba(255, 0, 0, 0.7);
+        }
+        55% {
+          background: rgba(255, 255, 255, 0.6);
+        }
+        80% {
+          background: rgba(255, 0, 0, 0.2);
+        }
+        100% {
+          background: transparent;
+        }
+      }
+      .j-eye {
+        font-size: clamp(64px, 18vw, 110px);
+        color: #ff0000;
+        text-shadow:
+          0 0 30px #f00,
+          0 0 60px #f00,
+          0 0 100px #800;
+        line-height: 1;
+      }
+      .j-bar {
+        width: 80%;
+        height: 3px;
+        background: #fff;
+        margin: 6px 0;
+        box-shadow: 0 0 10px #fff;
+      }
+      .j-mouth {
+        font-size: clamp(28px, 8vw, 52px);
+        color: #fff;
+        letter-spacing: 4px;
+        margin-top: 4px;
+      }
+      .j-text {
+        font-size: clamp(11px, 3vw, 16px);
+        color: rgba(255, 0, 0, 0.9);
+        letter-spacing: 3px;
+        margin-top: 12px;
+        font-family: "Courier New", monospace;
+        text-shadow: 0 0 10px #f00;
+        animation: jtextGl 0.2s ease infinite;
+      }
+      @keyframes jtextGl {
+        50% {
+          color: rgba(255, 255, 255, 0.9);
+        }
+      }
+      .j-drip {
+        position: absolute;
+        top: 0;
+        width: 3px;
+        background: linear-gradient(
+          to bottom,
+          rgba(255, 0, 0, 0),
+          rgba(255, 0, 0, 0.8),
+          rgba(180, 0, 0, 0)
+        );
+        border-radius: 0 0 3px 3px;
+        animation: drip linear infinite;
+      }
+      @keyframes drip {
+        0% {
+          transform: translateY(-100%);
+          opacity: 0;
+        }
+        20% {
+          opacity: 1;
+        }
+        100% {
+          transform: translateY(110vh);
+          opacity: 0.3;
+        }
+      }
+
+      /* BSOD */
+      #bsod {
+        position: absolute;
+        inset: 0;
+        background: #000080;
+        color: #fff;
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        line-height: 1.8;
+        padding: 40px 20px;
+        display: none;
+        z-index: 9500;
+        text-align: center;
+      }
+
+      /* BEAUTIFUL ENDING SCREENS */
+      #ending {
+        position: absolute;
+        inset: 0;
+        display: none;
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        padding: 32px 24px;
+        overflow: hidden;
+      }
+      .end-bg-grain {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+        animation: grainShift 1.8s steps(3) infinite;
+        z-index: 1;
+      }
+      @keyframes grainShift {
+        0% {
+          background-position: 0 0;
+        }
+        33% {
+          background-position: 50px 30px;
+        }
+        66% {
+          background-position: -40px 60px;
+        }
+        100% {
+          background-position: 20px -20px;
+        }
+      }
+      #ending.good {
+        background: #000;
+      }
+      .good-bg-lines {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 38px,
+          rgba(0, 255, 65, 0.015) 38px,
+          rgba(0, 255, 65, 0.015) 39px
+        );
+      }
+      .good-orb {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 320px;
+        height: 320px;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(
+          circle,
+          rgba(0, 255, 65, 0.07) 0%,
+          rgba(0, 80, 20, 0.03) 50%,
+          transparent 70%
+        );
+        border-radius: 50%;
+        animation: orbPulse 4s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+      }
+      @keyframes orbPulse {
+        0%,
+        100% {
+          transform: translate(-50%, -50%) scale(1);
+          opacity: 0.6;
+        }
+        50% {
+          transform: translate(-50%, -50%) scale(1.15);
+          opacity: 1;
+        }
+      }
+      .end-content {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0;
+        width: 100%;
+        max-width: 340px;
+      }
+      .good-label {
+        font-family: "Courier New", monospace;
+        font-size: 9px;
+        letter-spacing: 6px;
+        text-transform: uppercase;
+        color: rgba(0, 255, 65, 0.4);
+        margin-bottom: 28px;
+        opacity: 0;
+        transition: opacity 1.5s ease;
+      }
+      .good-title-wrap {
+        position: relative;
+        margin-bottom: 32px;
+        opacity: 0;
+        transition:
+          opacity 2s ease,
+          transform 2s ease;
+        transform: translateY(10px);
+      }
+      .good-title {
+        font-family: "Courier New", monospace;
+        font-size: clamp(26px, 7vw, 36px);
+        font-weight: bold;
+        letter-spacing: 8px;
+        text-transform: uppercase;
+        color: #fff;
+        text-shadow:
+          0 0 40px rgba(0, 255, 65, 0.25),
+          0 0 80px rgba(0, 255, 65, 0.1);
+        position: relative;
+      }
+      .good-title::after {
+        content: attr(data-text);
+        position: absolute;
+        left: 0;
+        top: 0;
+        color: rgba(0, 255, 65, 0.15);
+        transform: translateX(2px);
+        filter: blur(1px);
+      }
+      .good-subtitle-line {
+        width: 60px;
+        height: 1px;
+        background: rgba(0, 255, 65, 0.3);
+        margin: 0 auto;
+        margin-top: 10px;
+        box-shadow: 0 0 8px rgba(0, 255, 65, 0.2);
+      }
+      .good-msg {
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        line-height: 2;
+        color: rgba(200, 230, 200, 0.75);
+        text-align: center;
+        margin-bottom: 36px;
+        opacity: 0;
+        transition: opacity 2s ease;
+        max-width: 280px;
+      }
+      .good-disconnect {
+        font-family: "Courier New", monospace;
+        font-size: 10px;
+        letter-spacing: 4px;
+        color: rgba(0, 255, 65, 0.35);
+        text-transform: uppercase;
+        margin-bottom: 40px;
+        opacity: 0;
+        transition: opacity 2s ease;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .good-disconnect::before,
+      .good-disconnect::after {
+        content: "";
+        display: block;
+        width: 24px;
+        height: 1px;
+        background: rgba(0, 255, 65, 0.25);
+      }
+      .end-credits-good {
+        font-family: "Courier New", monospace;
+        font-size: 9px;
+        line-height: 2.4;
+        color: rgba(80, 100, 80, 0.5);
+        text-align: center;
+        opacity: 0;
+        transition: opacity 2s ease;
+        border-top: 1px solid rgba(0, 255, 65, 0.08);
+        padding-top: 20px;
+        width: 100%;
+      }
+      #ending.bad {
+        background: #000;
+      }
+      .bad-bg-static {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E");
+        animation: staticMove 0.12s linear infinite;
+        mix-blend-mode: screen;
+      }
+      .bad-scanlines {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(255, 0, 0, 0.025) 2px,
+          rgba(255, 0, 0, 0.025) 3px
+        );
+        animation: scanMove 6s linear infinite;
+      }
+      .bad-vignette {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 30%,
+          rgba(80, 0, 0, 0.4) 70%,
+          rgba(0, 0, 0, 0.8) 100%
+        );
+      }
+      .bad-orb {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 280px;
+        height: 280px;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(
+          circle,
+          rgba(120, 0, 0, 0.12) 0%,
+          transparent 70%
+        );
+        border-radius: 50%;
+        animation: badOrbPulse 2.5s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+      }
+      @keyframes badOrbPulse {
+        0%,
+        100% {
+          transform: translate(-50%, -50%) scale(0.95);
+          opacity: 0.5;
+        }
+        50% {
+          transform: translate(-50%, -50%) scale(1.08);
+          opacity: 1;
+        }
+      }
+      .bad-label {
+        font-family: "Courier New", monospace;
+        font-size: 9px;
+        letter-spacing: 6px;
+        text-transform: uppercase;
+        color: rgba(255, 30, 30, 0.35);
+        margin-bottom: 24px;
+        opacity: 0;
+        transition: opacity 1.5s ease;
+      }
+      .bad-title-wrap {
+        position: relative;
+        margin-bottom: 28px;
+        opacity: 0;
+        transition: opacity 2s ease;
+      }
+      .bad-title {
+        font-family: "Courier New", monospace;
+        font-size: clamp(26px, 7vw, 36px);
+        font-weight: bold;
+        letter-spacing: 8px;
+        text-transform: uppercase;
+        color: #ff0000;
+        text-shadow:
+          0 0 30px rgba(255, 0, 0, 0.6),
+          0 0 60px rgba(255, 0, 0, 0.3),
+          0 0 100px rgba(255, 0, 0, 0.1);
+        animation: badTitleFlicker 3s ease infinite;
+        position: relative;
+      }
+      @keyframes badTitleFlicker {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        93% {
+          opacity: 1;
+        }
+        94% {
+          opacity: 0.5;
+        }
+        95% {
+          opacity: 1;
+        }
+        97% {
+          opacity: 0.8;
+        }
+        98% {
+          opacity: 1;
+        }
+      }
+      .bad-title::before {
+        content: attr(data-text);
+        position: absolute;
+        left: -2px;
+        top: 1px;
+        color: rgba(0, 255, 0, 0.15);
+        clip-path: polygon(0 40%, 100% 40%, 100% 60%, 0 60%);
+      }
+      .bad-title-line {
+        width: 40px;
+        height: 1px;
+        background: rgba(255, 0, 0, 0.3);
+        margin: 0 auto;
+        margin-top: 10px;
+        box-shadow: 0 0 6px rgba(255, 0, 0, 0.3);
+      }
+      .bad-msg {
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        line-height: 2.1;
+        color: rgba(220, 150, 150, 0.8);
+        text-align: center;
+        margin-bottom: 28px;
+        opacity: 0;
+        transition: opacity 2s ease;
+        max-width: 280px;
+      }
+      .bad-replaced {
+        font-family: "Courier New", monospace;
+        font-size: 10px;
+        letter-spacing: 4px;
+        color: rgba(255, 0, 0, 0.4);
+        text-transform: uppercase;
+        margin-bottom: 36px;
+        opacity: 0;
+        transition: opacity 2s ease;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .bad-replaced::before,
+      .bad-replaced::after {
+        content: "";
+        display: block;
+        width: 20px;
+        height: 1px;
+        background: rgba(255, 0, 0, 0.2);
+      }
+      .end-credits-bad {
+        font-family: "Courier New", monospace;
+        font-size: 9px;
+        line-height: 2.4;
+        color: rgba(80, 40, 40, 0.5);
+        text-align: center;
+        opacity: 0;
+        transition: opacity 2s ease;
+        border-top: 1px solid rgba(255, 0, 0, 0.06);
+        padding-top: 20px;
+        width: 100%;
+      }
+      .bad-chairs {
+        font-size: 40px;
+        letter-spacing: 20px;
+        margin-bottom: 16px;
+        opacity: 0;
+        transition: opacity 2s ease;
+        filter: grayscale(1) brightness(0.4);
+        animation: chairsFlicker 4s ease infinite;
+      }
+      @keyframes chairsFlicker {
+        0%,
+        100% {
+          filter: grayscale(1) brightness(0.4);
+        }
+        85% {
+          filter: grayscale(1) brightness(0.4);
+        }
+        86% {
+          filter: grayscale(0.5) brightness(0.7) sepia(0.5);
+        }
+        87% {
+          filter: grayscale(1) brightness(0.4);
+        }
+      }
+      .end-restart {
+        margin-top: 24px;
+        font-family: "Courier New", monospace;
+        font-size: 10px;
+        letter-spacing: 3px;
+        color: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 8px 20px;
+        cursor: pointer;
+        background: transparent;
+        opacity: 0;
+        transition:
+          opacity 2s ease,
+          color 0.3s,
+          border-color 0.3s;
+      }
+      .end-restart:hover {
+        color: rgba(255, 255, 255, 0.4);
+        border-color: rgba(255, 255, 255, 0.25);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="crt-wrap">
+      <div id="mon" class="flicker">
+        <canvas id="bg-canvas"></canvas>
+        <div id="ghost-txt"></div>
+        <div id="whisper"></div>
+        <div id="corrupt-ov"></div>
+        <div id="narrator"></div>
+        <div id="subtitle-layer"></div>
+        <div id="notif">
+          <div class="notif-title">⚠ System</div>
+          <div id="notif-txt"></div>
+        </div>
+
+        <div id="power-screen">
+          <div id="room-bg"></div>
+          <div class="desk-wrap">
+            <div class="mon-shell">
+              <div class="mon-bezel">
+                <div class="mon-screen">
+                  <div class="mon-screen-glow"></div>
+                  <button id="pwr-btn" title="power"></button>
+                </div>
+              </div>
+              <div class="mon-neck"></div>
+              <div class="mon-foot"></div>
+            </div>
+            <div class="desk-top"></div>
+            <div class="desk-front"></div>
+            <div class="desk-items">
+              <div class="sticky">please don't continue<br />the game.</div>
+              <div class="cup">☕</div>
+              <div class="kbd">
+                <div class="krow">
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                </div>
+                <div class="krow">
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                  <div class="k"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="tap-hint">tap the monitor to wake it</div>
+        </div>
+
+        <div id="boot-screen"><div id="boot-txt"></div></div>
+        <div id="hello-screen"><div id="hello-text"></div></div>
+
+        <div id="desktop">
+          <div id="wallpaper"><div id="wface">ت</div></div>
+          <canvas id="room-canvas"></canvas>
+          <div id="icons">
+            <div class="ico" id="ico-pc" onclick="icoClick('pc')">
+              <div class="ico-img">🖥️</div>
+              <div class="ico-lbl">My Computer</div>
+            </div>
+            <div class="ico" id="ico-bin" onclick="icoClick('bin')">
+              <div class="ico-img">🗑️</div>
+              <div class="ico-lbl">Recycle Bin</div>
+            </div>
+            <div class="ico" id="ico-notes" onclick="openNotes()">
+              <div class="ico-img">📝</div>
+              <div class="ico-lbl">Notes.txt</div>
+            </div>
+            <div class="ico" id="ico-game" onclick="openGame()">
+              <div class="ico-img">🎮</div>
+              <div class="ico-lbl">TIC_TAC_TOE<br />.exe</div>
+            </div>
+            <div class="ico" id="ico-shutdown" onclick="doGoodEnd()">
+              <div class="ico-img">🔌</div>
+              <div class="ico-lbl">SHUTDOWN</div>
+            </div>
+          </div>
+          <div id="tbar">
+            <button id="start-btn" onclick="startClick()">▶ Start</button>
+            <div
+              class="tbar-win"
+              id="tbar-game"
+              style="display: none"
+              onclick="openGame()"
+            >
+              TIC_TAC_TOE
+            </div>
+            <div id="mute-btn" onclick="toggleMute()">🔊</div>
+            <div id="tbar-clock">--:--</div>
+          </div>
+          <div class="win" id="win-notes" style="display: none">
+            <div class="wtitle">
+              <span>📝 Notes.txt — Notepad</span
+              ><button class="wcls" onclick="closeWin('win-notes')">✕</button>
+            </div>
+            <div class="wbody"><div id="notes-body"></div></div>
+          </div>
+          <div class="win" id="win-error" style="display: none">
+            <div class="wtitle red">
+              <span>⚠ Error</span
+              ><button class="wcls" onclick="closeWin('win-error')">✕</button>
+            </div>
+            <div class="wbody" id="err-body">An unknown error occurred.</div>
+            <div style="padding: 8px; text-align: center">
+              <button class="wbtn" onclick="closeWin('win-error')">OK</button>
+            </div>
+          </div>
+          <div class="win" id="win-login" style="display: none">
+            <div class="wtitle"><span>👤 User Authentication</span></div>
+            <div class="wbody">
+              <div
+                id="login-msg"
+                style="margin-bottom: 8px; font-weight: bold"
+              ></div>
+              <input
+                type="text"
+                id="name-inp"
+                placeholder="enter your name..."
+                maxlength="22"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+              />
+              <div style="text-align: right; margin-top: 9px">
+                <button class="wbtn" onclick="submitName()">OK →</button>
+              </div>
+            </div>
+          </div>
+          <div class="win" id="win-game">
+            <div class="wtitle">
+              <span id="game-title">TIC_TAC_TOE.exe</span
+              ><button class="wcls" onclick="closeGame()">✕</button>
+            </div>
+            <div id="game-inner">
+              <div id="bot-chat">
+                <span id="bot-msg-text"></span
+                ><span id="bot-typing" style="display: none"></span>
+              </div>
+              <div id="scores">
+                <span id="sc-you">You: 0</span><span id="sc-draw">Draw: 0</span
+                ><span id="sc-bot">Bot: 0</span>
+              </div>
+              <div id="board">
+                <div class="cell" id="c0" onclick="cellTap(0)">
+                  <div class="cell-inner" id="ci0"></div>
+                </div>
+                <div class="cell" id="c1" onclick="cellTap(1)">
+                  <div class="cell-inner" id="ci1"></div>
+                </div>
+                <div class="cell" id="c2" onclick="cellTap(2)">
+                  <div class="cell-inner" id="ci2"></div>
+                </div>
+                <div class="cell" id="c3" onclick="cellTap(3)">
+                  <div class="cell-inner" id="ci3"></div>
+                </div>
+                <div class="cell" id="c4" onclick="cellTap(4)">
+                  <div class="cell-inner" id="ci4"></div>
+                </div>
+                <div class="cell" id="c5" onclick="cellTap(5)">
+                  <div class="cell-inner" id="ci5"></div>
+                </div>
+                <div class="cell" id="c6" onclick="cellTap(6)">
+                  <div class="cell-inner" id="ci6"></div>
+                </div>
+                <div class="cell" id="c7" onclick="cellTap(7)">
+                  <div class="cell-inner" id="ci7"></div>
+                </div>
+                <div class="cell" id="c8" onclick="cellTap(8)">
+                  <div class="cell-inner" id="ci8"></div>
+                </div>
+              </div>
+              <div id="game-status"></div>
+              <button id="new-game-btn" onclick="newGame()">▶ New Game</button>
+            </div>
+          </div>
+          <div id="bsod">
+            <br />
+            <div
+              style="
+                background: #fff;
+                color: #000080;
+                display: inline-block;
+                padding: 4px 10px;
+                margin-bottom: 18px;
+              "
+            >
+              Windows
+            </div>
+            <br />
+            <div>
+              A fatal exception 0E has occurred at 0028:C0011F3A<br />in VXD
+              VMM(01) + 00034F3A. The current application<br />will be
+              terminated.<br /><br />* Press any key to terminate the current
+              application.<br />* Press CTRL+ALT+DEL to restart your
+              computer.<br /><br />Press any key to continue _
+            </div>
+          </div>
+        </div>
+
+        <div id="jscare">
+          <div class="j-noise"></div>
+          <div class="j-static"></div>
+          <div
+            id="j-flash-el"
+            class="j-flash"
+            style="display: none; position: absolute; inset: 0"
+          ></div>
+          <div id="jface">
+            <div class="j-eye">◉ ◉</div>
+            <div class="j-bar"></div>
+            <div class="j-bar" style="width: 60%; opacity: 0.6"></div>
+            <div class="j-mouth">▽▽▽▽▽▽</div>
+            <div class="j-text">I AM STILL HERE</div>
+          </div>
+        </div>
+
+        <div id="ending"></div>
+      </div>
+    </div>
+
+    <script>
+      const S = {
+        phase: 1,
+        name: "",
+        games: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        firstMoves: [],
+        audioOn: false,
+        muted: false,
+        jumpscared: false,
+        shutdownVisible: false,
+        board: Array(9).fill(""),
+        myTurn: true,
+        active: false,
+        thinking: false,
+        p4msgs: 0,
+        p4extra: 0,
+        lastNotif: 0,
+      };
+      let AC = null,
+        masterGain = null;
+      function startAudio() {
+        if (S.audioOn || S.muted) return;
+        try {
+          AC = new (window.AudioContext || window.webkitAudioContext)();
+          masterGain = AC.createGain();
+          masterGain.gain.value = 0.6;
+          masterGain.connect(AC.destination);
+          S.audioOn = true;
+          startDrone();
+          startHum();
+          setInterval(() => {
+            if (!S.muted && Math.random() < 0.28) glitchNoise();
+          }, 9000);
+        } catch (e) {}
+      }
+      function startDrone() {
+        if (!AC) return;
+        try {
+          const o = AC.createOscillator(),
+            g = AC.createGain(),
+            f = AC.createBiquadFilter();
+          o.type = "sawtooth";
+          o.frequency.value = 52;
+          f.type = "lowpass";
+          f.frequency.value = 170;
+          g.gain.value = 0.038;
+          const lfo = AC.createOscillator(),
+            lg = AC.createGain();
+          lfo.frequency.value = 0.07;
+          lg.gain.value = 7;
+          lfo.connect(lg);
+          lg.connect(o.frequency);
+          lfo.start();
+          o.connect(f);
+          f.connect(g);
+          g.connect(masterGain);
+          o.start();
+        } catch (e) {}
+      }
+      function startHum() {
+        if (!AC) return;
+        try {
+          const o = AC.createOscillator(),
+            g = AC.createGain();
+          o.type = "sine";
+          o.frequency.value = 60;
+          g.gain.value = 0.012;
+          o.connect(g);
+          g.connect(masterGain);
+          o.start();
+        } catch (e) {}
+      }
+      function beep(freq = 880, dur = 0.1, vol = 0.28, type = "square") {
+        if (!AC || S.muted) return;
+        try {
+          const o = AC.createOscillator(),
+            g = AC.createGain();
+          o.frequency.value = freq;
+          o.type = type;
+          g.gain.setValueAtTime(vol, AC.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+          o.connect(g);
+          g.connect(masterGain);
+          o.start();
+          o.stop(AC.currentTime + dur);
+        } catch (e) {}
+      }
+      function keyClick() {
+        if (!AC || S.muted) return;
+        try {
+          const b = AC.createBuffer(1, AC.sampleRate * 0.045, AC.sampleRate),
+            d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++)
+            d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * 0.28;
+          const s = AC.createBufferSource();
+          s.buffer = b;
+          s.connect(masterGain);
+          s.start();
+        } catch (e) {}
+      }
+      function errorSound() {
+        [330, 220].forEach((f, i) =>
+          setTimeout(() => beep(f, 0.18, 0.38), i * 210),
+        );
+      }
+      function bootBeep() {
+        [440, 660, 880].forEach((f, i) =>
+          setTimeout(() => beep(f, 0.07, 0.35), i * 100),
+        );
+      }
+      function glitchNoise() {
+        if (!AC || S.muted) return;
+        try {
+          const o = AC.createOscillator(),
+            g = AC.createGain(),
+            f = AC.createBiquadFilter();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(180 + Math.random() * 320, AC.currentTime);
+          o.frequency.exponentialRampToValueAtTime(40, AC.currentTime + 0.35);
+          f.type = "bandpass";
+          f.frequency.value = 380;
+          g.gain.setValueAtTime(0.07, AC.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.35);
+          o.connect(f);
+          f.connect(g);
+          g.connect(masterGain);
+          o.start();
+          o.stop(AC.currentTime + 0.35);
+        } catch (e) {}
+      }
+      function bassBoom() {
+        if (!AC || S.muted) return;
+        try {
+          const o = AC.createOscillator(),
+            g = AC.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(55, AC.currentTime);
+          o.frequency.exponentialRampToValueAtTime(28, AC.currentTime + 1.8);
+          g.gain.setValueAtTime(0.52, AC.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 2);
+          o.connect(g);
+          g.connect(masterGain);
+          o.start();
+          o.stop(AC.currentTime + 2);
+        } catch (e) {}
+      }
+      function jumpscareAudio() {
+        if (!AC) return;
+        try {
+          const sr = AC.sampleRate,
+            len = sr * 1.4,
+            buf = AC.createBuffer(2, len, sr);
+          for (let c = 0; c < 2; c++) {
+            const d = buf.getChannelData(c);
+            for (let i = 0; i < len; i++)
+              d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.25));
+          }
+          const src = AC.createBufferSource();
+          src.buffer = buf;
+          const dist = AC.createWaveShaper(),
+            cv = new Float32Array(512);
+          for (let i = 0; i < 512; i++) {
+            const x = (i * 2) / 512 - 1;
+            cv[i] = ((Math.PI + 600) * x) / (Math.PI + 600 * Math.abs(x));
+          }
+          dist.curve = cv;
+          const g = AC.createGain();
+          g.gain.value = 2.2;
+          src.connect(dist);
+          dist.connect(g);
+          g.connect(AC.destination);
+          src.start();
+          const sc = AC.createOscillator(),
+            sg = AC.createGain();
+          sc.type = "sawtooth";
+          sc.frequency.setValueAtTime(1200, AC.currentTime);
+          sc.frequency.linearRampToValueAtTime(100, AC.currentTime + 0.6);
+          sg.gain.setValueAtTime(0.7, AC.currentTime);
+          sg.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 1.1);
+          sc.connect(sg);
+          sg.connect(AC.destination);
+          sc.start();
+          sc.stop(AC.currentTime + 1.1);
+        } catch (e) {}
+      }
+      function shutdownAudio() {
+        if (!AC || S.muted) return;
+        try {
+          const o = AC.createOscillator(),
+            g = AC.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(440, AC.currentTime);
+          o.frequency.exponentialRampToValueAtTime(50, AC.currentTime + 2.5);
+          g.gain.setValueAtTime(0.3, AC.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 3);
+          o.connect(g);
+          g.connect(masterGain);
+          o.start();
+          o.stop(AC.currentTime + 3);
+        } catch (e) {}
+      }
+      function toggleMute() {
+        S.muted = !S.muted;
+        document.getElementById("mute-btn").textContent = S.muted ? "🔇" : "🔊";
+        if (masterGain) masterGain.gain.value = S.muted ? 0 : 0.6;
+      }
+
+      const bgC = document.getElementById("bg-canvas"),
+        bgX = bgC.getContext("2d");
+      let particles = [];
+      function initCanvas() {
+        bgC.width = bgC.offsetWidth;
+        bgC.height = bgC.offsetHeight;
+        particles = [];
+        for (let i = 0; i < 80; i++) particles.push(makeParticle());
+      }
+      function makeParticle() {
+        return {
+          x: Math.random() * bgC.width,
+          y: Math.random() * bgC.height,
+          size: Math.random() * 1.5 + 0.2,
+          speed: Math.random() * 0.4 + 0.08,
+          opacity: Math.random() * 0.5,
+          targetOp: Math.random() * 0.5,
+          vx: (Math.random() - 0.5) * 0.2,
+          color:
+            S.phase >= 4
+              ? [255, 60, 60]
+              : S.phase >= 3
+                ? [180, 100, 255]
+                : S.phase >= 2
+                  ? [0, 200, 50]
+                  : [0, 255, 65],
+        };
+      }
+      function drawCanvas() {
+        bgX.clearRect(0, 0, bgC.width, bgC.height);
+        if (S.phase < 1) return;
+        if (S.phase >= 2) {
+          const grd = bgX.createRadialGradient(
+            bgC.width / 2,
+            bgC.height / 2,
+            0,
+            bgC.width / 2,
+            bgC.height / 2,
+            bgC.width * 0.7,
+          );
+          if (S.phase >= 4) {
+            grd.addColorStop(0, "rgba(30,0,0,.4)");
+            grd.addColorStop(1, "rgba(0,0,0,0)");
+          } else if (S.phase >= 3) {
+            grd.addColorStop(0, "rgba(20,0,30,.3)");
+            grd.addColorStop(1, "rgba(0,0,0,0)");
+          } else {
+            grd.addColorStop(0, "rgba(0,20,5,.2)");
+            grd.addColorStop(1, "rgba(0,0,0,0)");
+          }
+          bgX.fillStyle = grd;
+          bgX.fillRect(0, 0, bgC.width, bgC.height);
+        }
+        if (S.phase >= 4) {
+          bgX.strokeStyle = "rgba(160,0,0,.06)";
+          for (let i = 0; i < 6; i++) {
+            bgX.beginPath();
+            bgX.moveTo(i * (bgC.width / 6) + Math.random() * 20, 0);
+            bgX.lineTo(i * (bgC.width / 6) + Math.random() * 20, bgC.height);
+            bgX.lineWidth = 1 + Math.random() * 2;
+            bgX.stroke();
+          }
+        }
+        particles.forEach((p) => {
+          p.opacity += (p.targetOp - p.opacity) * 0.02;
+          if (Math.abs(p.opacity - p.targetOp) < 0.01)
+            p.targetOp = Math.random() * 0.6;
+          p.x += p.vx;
+          p.y -= p.speed;
+          if (p.y < -5 || p.x < -5 || p.x > bgC.width + 5) {
+            p.x = Math.random() * bgC.width;
+            p.y = bgC.height + 5;
+          }
+          const [r, g, b] = p.color;
+          bgX.beginPath();
+          bgX.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          bgX.fillStyle = `rgba(${r},${g},${b},${p.opacity})`;
+          bgX.fill();
+        });
+        if (S.phase >= 3) {
+          const alpha = S.phase >= 4 ? 0.06 : 0.025;
+          bgX.fillStyle = `rgba(255,255,255,${alpha + Math.sin(Date.now() * 0.0003) * 0.01})`;
+          bgX.font = `${bgC.height * 0.55}px serif`;
+          bgX.textAlign = "center";
+          bgX.fillText("ت", bgC.width / 2, bgC.height * 0.75);
+        }
+      }
+      function drawRoomCanvas() {
+        const rc = document.getElementById("room-canvas");
+        if (!rc.getContext) return;
+        rc.width = rc.offsetWidth;
+        rc.height = rc.offsetHeight;
+        const cx = rc.getContext("2d");
+        if (S.phase >= 3) {
+          setInterval(
+            () => {
+              cx.clearRect(0, 0, rc.width, rc.height);
+              if (Math.random() < 0.3) {
+                const x = Math.random() < 0.5 ? 8 : rc.width - 30;
+                cx.fillStyle = "rgba(0,0,0,.15)";
+                cx.fillRect(x, rc.height * 0.3, 22, rc.height * 0.7);
+                setTimeout(
+                  () => cx.clearRect(0, 0, rc.width, rc.height),
+                  150 + Math.random() * 200,
+                );
+              }
+            },
+            6000 + Math.random() * 8000,
+          );
+        }
+      }
+      let animFrame;
+      function animLoop() {
+        drawCanvas();
+        animFrame = requestAnimationFrame(animLoop);
+      }
+
+      // SUBTITLE ENGINE - FIXED TO PREVENT OVERLAPPING
+      const SUB = { locked: false, id: 0 };
+      const SUBS = {
+        boot: [
+          { text: "why is this thing still working?", phase: "phase1" },
+          { text: "this room smells awful.", phase: "phase1" },
+          { text: "someone was definitely here before.", phase: "phase1" },
+          { text: "...there's dust on everything.", phase: "phase1" },
+        ],
+        nameEntered: [
+          { text: "...why did it say welcome back?", phase: "phase1" },
+          { text: "have i seen this before?", phase: "phase1" },
+          { text: "that's a strange way to greet someone.", phase: "phase1" },
+        ],
+        firstGame: [
+          { text: "okay this is kinda cute actually.", phase: "phase1" },
+          { text: "weird old game.", phase: "phase1" },
+          { text: "at least it's simple.", phase: "phase1" },
+        ],
+        playerMove: [
+          { text: "let's see how it handles this.", phase: "phase1" },
+          { text: "standard move.", phase: "phase1" },
+          { text: "corner first. classic.", phase: "phase1" },
+        ],
+        botReacts: [
+          { text: "hold on.", phase: "phase2" },
+          { text: "did it just react to my move?", phase: "phase2" },
+          { text: "there's no way that was scripted.", phase: "phase2" },
+          { text: "that felt... personal.", phase: "phase2" },
+        ],
+        phase2Entry: [
+          { text: "something flickered.", phase: "phase2" },
+          { text: "something's wrong with this computer.", phase: "phase2" },
+          { text: "i should probably stop.", phase: "phase2" },
+          { text: "...why am i still playing?", phase: "phase2" },
+        ],
+        notesChanged: [
+          { text: "that wasn't there before.", phase: "phase3" },
+          { text: "the file changed.", phase: "phase3" },
+          { text: "okay nah.", phase: "phase3" },
+          { text: "i didn't touch it.", phase: "phase3" },
+        ],
+        phase3Entry: [
+          { text: "it keeps talking like it knows me.", phase: "phase3" },
+          { text: "it feels like it's watching me think.", phase: "phase3" },
+          { text: "i don't like this.", phase: "phase3" },
+          { text: "how does it know my name?", phase: "phase3" },
+        ],
+        botUsesName: [
+          { text: "it said my name.", phase: "phase3" },
+          { text: "...wait. how does it know that?", phase: "phase3" },
+          { text: "i never — did i type that somewhere?", phase: "phase3" },
+        ],
+        glitch: [
+          { text: "what was that.", phase: "phase2" },
+          { text: "the screen just—", phase: "phase2" },
+          { text: "okay that was weird.", phase: "phase2" },
+        ],
+        phase4Entry: [
+          { text: "i can't close the window.", phase: "phase4" },
+          { text: "why won't it close.", phase: "phase4" },
+          { text: "my hand is shaking.", phase: "phase4" },
+          { text: "it knows how i play. it's too good now.", phase: "phase4" },
+        ],
+        shutdownAppears: [
+          { text: "that icon wasn't there before.", phase: "phase4" },
+          { text: "is it trying to let me leave?", phase: "phase4" },
+          { text: "or is that another trap.", phase: "phase4" },
+        ],
+        jumpscare: [
+          { text: "WHAT THE HELL WAS THAT", phase: "phase4-scream" },
+          { text: "no no no no.", phase: "phase4" },
+          { text: "turn it off.", phase: "phase4" },
+          { text: "just turn it off.", phase: "phase4" },
+        ],
+        goodEnd: [
+          { text: "i don't care what this thing is.", phase: "phase4" },
+          { text: "i'm leaving.", phase: "phase4" },
+        ],
+        badEnd: [
+          { text: "why can't i stop clicking?", phase: "phase4" },
+          { text: "my mouse...", phase: "phase4" },
+          { text: "it won't let me leave.", phase: "phase4-scream" },
+          { text: "...that's my name.", phase: "phase4-scream" },
+          { text: "wait.", phase: "phase4-scream" },
+          { text: "that's not me.", phase: "phase4-scream" },
+        ],
+        idle2: [
+          { text: "i keep coming back to this.", phase: "phase2" },
+          { text: "just one more match.", phase: "phase2" },
+          { text: "it paused. like it was thinking.", phase: "phase2" },
+        ],
+        idle3: [
+          { text: "why does the wallpaper look different?", phase: "phase3" },
+          {
+            text: "there's something in the corner of the screen.",
+            phase: "phase3",
+          },
+          { text: "i keep blinking and it moves.", phase: "phase3" },
+          {
+            text: "something is watching through this screen.",
+            phase: "phase3",
+          },
+        ],
+        idle4: [
+          {
+            text: "there's a new icon. SHUTDOWN. that wasn't there.",
+            phase: "phase4",
+          },
+          {
+            text: "i need to click it. i need to click it now.",
+            phase: "phase4",
+          },
+          { text: "or maybe one more game. just one.", phase: "phase4" },
+          { text: "NO. click shutdown. click it.", phase: "phase4-scream" },
+        ],
+      };
+
+      async function typeSubtitle(el, text, myId) {
+        const cursor = document.createElement("span");
+        cursor.className = "sub-cursor";
+        el.appendChild(cursor);
+        for (const ch of text) {
+          if (SUB.id !== myId) return; // Prevent typing if interrupted
+          const t = document.createTextNode(ch);
+          el.insertBefore(t, cursor);
+          await sleep(42 + Math.random() * 28);
+        }
+        await sleep(600);
+        if (SUB.id !== myId) return;
+        cursor.remove();
+      }
+
+      async function showSubtitle(item, holdMs = null) {
+        if (SUB.locked) return;
+
+        // Track the current subtitle ID to prevent overlapping
+        SUB.id++;
+        const myId = SUB.id;
+
+        const layer = document.getElementById("subtitle-layer");
+        // Clear out the previous subtitle instantly so they never stack visually
+        layer.innerHTML = "";
+
+        const el = document.createElement("div");
+        el.className = "subtitle " + (item.phase || "phase1");
+        layer.appendChild(el);
+        await sleep(30);
+
+        if (SUB.id !== myId) return; // Abort if a new subtitle fired
+
+        el.classList.add("visible");
+        await typeSubtitle(el, item.text, myId);
+
+        if (SUB.id !== myId) return;
+
+        if (Math.random() < 0.18 && item.phase !== "phase4-scream") {
+          el.classList.add("glitching");
+          await sleep(400);
+          if (SUB.id !== myId) return;
+          el.classList.remove("glitching");
+        }
+        const hold =
+          holdMs !== null
+            ? holdMs
+            : item.phase === "phase4-scream"
+              ? 1800
+              : item.phase === "phase4"
+                ? 2200
+                : item.phase === "phase3"
+                  ? 2600
+                  : 2400;
+        await sleep(hold);
+
+        if (SUB.id !== myId) return;
+        el.classList.add("leaving");
+        await sleep(900);
+
+        if (SUB.id !== myId) return;
+        el.remove();
+      }
+
+      async function queueSubs(pool, delayBetween = 1200) {
+        for (const item of pool) {
+          if (SUB.locked) break;
+          await showSubtitle(item);
+          await sleep(delayBetween + Math.random() * 800);
+        }
+      }
+      function subAfter(pool, delay = 0) {
+        setTimeout(async () => {
+          if (SUB.locked) return;
+          const item = rnd(pool);
+          await showSubtitle(item);
+        }, delay);
+      }
+
+      function glitch(ms = 280) {
+        const m = document.getElementById("mon");
+        m.classList.add("vhs-glitch");
+        setTimeout(() => m.classList.remove("vhs-glitch"), ms);
+        const ov = document.getElementById("corrupt-ov");
+        ov.style.display = "block";
+        for (let i = 0; i < 4; i++) {
+          const l = document.createElement("div");
+          l.className = "cline";
+          l.style.top = Math.random() * 100 + "%";
+          l.style.background =
+            Math.random() < 0.5 ? "rgba(0,255,65,.5)" : "rgba(255,0,60,.4)";
+          l.style.width = 60 + Math.random() * 40 + "%";
+          l.style.left = Math.random() * 30 + "%";
+          ov.appendChild(l);
+          setTimeout(() => l.remove(), 400);
+        }
+        const v = document.createElement("div");
+        v.className = "vhs";
+        ov.appendChild(v);
+        setTimeout(() => {
+          v.remove();
+          ov.style.display = "none";
+        }, 200);
+      }
+      function shake() {
+        const m = document.getElementById("mon");
+        let t = 0;
+        const iv = setInterval(() => {
+          const x = (Math.random() - 0.5) * 10,
+            y = (Math.random() - 0.5) * 8;
+          m.style.transform = `translate(${x}px,${y}px) rotate(${(Math.random() - 0.5) * 0.8}deg)`;
+          t++;
+          if (t > 10) {
+            clearInterval(iv);
+            m.style.transform = "";
+          }
+        }, 40);
+      }
+      function flicker(n = 4) {
+        const m = document.getElementById("mon");
+        let i = 0;
+        const iv = setInterval(() => {
+          m.style.opacity = m.style.opacity === "0" ? "1" : "0";
+          i++;
+          if (i >= n * 2) {
+            clearInterval(iv);
+            m.style.opacity = "1";
+          }
+        }, 75);
+      }
+      function showWhisper(txt, dur = 3500) {
+        const el = document.getElementById("whisper");
+        el.textContent = txt;
+        el.style.opacity = "1";
+        setTimeout(() => (el.style.opacity = "0"), dur);
+      }
+      function showNotif(txt) {
+        if (Date.now() - S.lastNotif < 5000) return;
+        S.lastNotif = Date.now();
+        const el = document.getElementById("notif");
+        document.getElementById("notif-txt").textContent = txt;
+        el.style.display = "block";
+        el.style.animation = "slideIn .3s ease";
+        errorSound();
+        glitch(150);
+        setTimeout(() => (el.style.display = "none"), 5000);
+      }
+      function ripple(x, y, red = false) {
+        const el = document.createElement("div");
+        el.className = "ripple" + (red ? " ripple-red" : "");
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        document.getElementById("mon").appendChild(el);
+        setTimeout(() => el.remove(), 600);
+      }
+      function sleep(ms) {
+        return new Promise((r) => setTimeout(r, ms));
+      }
+      function rnd(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function tick() {
+        const n = new Date();
+        document.getElementById("tbar-clock").textContent =
+          String(n.getHours()).padStart(2, "0") +
+          ":" +
+          String(n.getMinutes()).padStart(2, "0");
+      }
+      setInterval(tick, 1000);
+      tick();
+
+      function spawnMotes() {
+        const ps = document.getElementById("power-screen");
+        for (let i = 0; i < 18; i++) {
+          const m = document.createElement("div");
+          m.className = "mote";
+          m.style.cssText = `width:${Math.random() * 2 + 0.5}px;height:${Math.random() * 2 + 0.5}px;left:${Math.random() * 100}%;top:${80 + Math.random() * 20}%;animation-duration:${8 + Math.random() * 18}s;animation-delay:${Math.random() * 10}s;`;
+          ps.appendChild(m);
+        }
+      }
+      spawnMotes();
+
+      document.addEventListener("pointerdown", (e) => {
+        ripple(e.clientX, e.clientY, S.phase >= 4 && Math.random() < 0.3);
+        startAudio();
+      });
+      document.getElementById("pwr-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("pwr-btn").classList.add("on");
+        startAudio();
+        boot();
+      });
+      document.getElementById("mon").addEventListener("click", function h(e) {
+        if (document.getElementById("power-screen").style.display !== "none") {
+          this.removeEventListener("click", h);
+          document.getElementById("pwr-btn").classList.add("on");
+          startAudio();
+          boot();
+        }
+      });
+      let lastTap = 0;
+      document.addEventListener(
+        "touchend",
+        (e) => {
+          const now = Date.now();
+          if (now - lastTap < 280) e.preventDefault();
+          lastTap = now;
+        },
+        { passive: false },
+      );
+
+      async function boot() {
+        document.getElementById("power-screen").style.display = "none";
+        const bs = document.getElementById("boot-screen");
+        bs.style.display = "block";
+        const bt = document.getElementById("boot-txt");
+        initCanvas();
+        animLoop();
+        drawRoomCanvas();
+        const lines = [
+          ["AWARD BIOS v4.51 PG  Copyright 1985-1999", 40],
+          ["Intel(R) Pentium(R) III  450MHz Processor", 35],
+          ["", 150],
+          ["Memory Test: ##MEMCOUNT##", 0],
+          ["", 80],
+          ["IDE Primary Master : Maxtor 4.3GB  [ST34321A]", 35],
+          ["IDE Primary Slave  : None", 30],
+          ["##CORRUPT##", 0],
+          ["IDE Secondary Master: ATAPI CD-ROM", 30],
+          ["", 50],
+          ["Detecting PCI devices ...", 60],
+          ["  PCI-0 : VGA Compatible Controller", 25],
+          ["  PCI-1 : USB Host Controller", 25],
+          ["##CORRUPT##", 0],
+          ["  PCI-2 : ████████████ [UNKNOWN]", 25],
+          ["", 100],
+          ["PLUG AND PLAY BIOS EXTENSION v1.0A", 30],
+          ["Press DEL to enter SETUP...", 80],
+          ["", 200],
+          ["Loading Windows 98...", 60],
+          ["##CORRUPT##", 0],
+          ["##CORRUPT##", 0],
+          ["", 300],
+          ["▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓", 15],
+          ["", 300],
+          ["Please wait...", 80],
+        ];
+        bootBeep();
+        setTimeout(() => subAfter(SUBS.boot, 0), 1800);
+        await sleep(300);
+        for (const [txt, dl] of lines) {
+          if (txt === "##CORRUPT##") {
+            const d = document.createElement("div");
+            d.className = "corrupt-boot";
+            d.textContent = corruptStr();
+            bt.appendChild(d);
+            await sleep(60);
+            continue;
+          }
+          if (txt === "##MEMCOUNT##") {
+            const d = document.createElement("div");
+            bt.appendChild(d);
+            for (
+              let k = 8192;
+              k <= 65536;
+              k += Math.floor(Math.random() * 8000) + 4000
+            ) {
+              d.textContent = `Memory Test: ${Math.min(k, 65536)}K`;
+              await sleep(55);
+            }
+            d.textContent = "Memory Test: 65536K OK";
+            await sleep(80);
+            continue;
+          }
+          const d = document.createElement("div");
+          bt.appendChild(d);
+          for (const c of txt) {
+            d.textContent += c;
+            await sleep(dl > 40 ? 18 : 7);
+          }
+          await sleep(dl);
+          bt.scrollTop = bt.scrollHeight;
+        }
+        await sleep(700);
+        bs.style.transition = "opacity .6s";
+        bs.style.opacity = "0";
+        await sleep(600);
+        bs.style.display = "none";
+        bs.style.opacity = "1";
+        showLogin();
+      }
+      function corruptStr() {
+        const s = "▒░█▓±§¶×÷Ω∑∏√∞≡≈∆∇∂∫♦♣♠♥◘◙●◘";
+        let r = "";
+        const l = Math.floor(Math.random() * 28) + 8;
+        for (let i = 0; i < l; i++)
+          r += s[Math.floor(Math.random() * s.length)];
+        return r;
+      }
+
+      function showLogin() {
+        document.getElementById("desktop").style.display = "block";
+        const w = document.getElementById("win-login");
+        w.style.display = "block";
+        errorSound();
+        glitch(200);
+        setTimeout(async () => {
+          const msg = document.getElementById("login-msg");
+          msg.style.color = "#800000";
+          msg.textContent = "USER NOT FOUND";
+          await sleep(1600);
+          glitch(300);
+          errorSound();
+          msg.style.color = "#000080";
+          msg.textContent = "welcome back.";
+          await sleep(600);
+          document.getElementById("name-inp").focus();
+        }, 500);
+      }
+      async function submitName() {
+        const v = document.getElementById("name-inp").value.trim();
+        if (!v) {
+          errorSound();
+          return;
+        }
+        S.name = v;
+        keyClick();
+        document.getElementById("win-login").style.display = "none";
+        setTimeout(() => queueSubs(SUBS.nameEntered, 1400), 800);
+        await helloScreen();
+      }
+      document.getElementById("name-inp").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitName();
+        else keyClick();
+      });
+
+      async function helloScreen() {
+        const hs = document.getElementById("hello-screen"),
+          ht = document.getElementById("hello-text");
+        hs.style.display = "flex";
+        ht.innerHTML = "";
+        await sleep(600);
+        const l1 = document.createElement("div");
+        ht.appendChild(l1);
+        for (const c of `hello :) ${S.name}`) {
+          l1.textContent += c;
+          keyClick();
+          await sleep(75 + Math.random() * 40);
+        }
+        await sleep(1300);
+        glitch(300);
+        const l2 = document.createElement("div");
+        l2.style.cssText =
+          "margin-top:20px;color:rgba(0,255,65,.55);font-size:14px;";
+        ht.appendChild(l2);
+        for (const c of "sorry for forgetting you.") {
+          l2.textContent += c;
+          keyClick();
+          await sleep(88 + Math.random() * 45);
+        }
+        await sleep(400);
+        hs.style.transition = "opacity .8s";
+        hs.style.opacity = "0";
+        await sleep(800);
+        hs.style.display = "none";
+        hs.style.opacity = "1";
+        startDesktop();
+      }
+
+      function startDesktop() {
+        setTimeout(() => subAfter(SUBS.firstGame, 200), 5000);
+        setInterval(randomEvent, 18000);
+        setInterval(() => {
+          particles.forEach((p) => {
+            p.color =
+              S.phase >= 4
+                ? [255, 60, 60]
+                : S.phase >= 3
+                  ? [180, 100, 255]
+                  : S.phase >= 2
+                    ? [0, 200, 50]
+                    : [0, 255, 65];
+          });
+        }, 2000);
+        setInterval(() => {
+          if (document.getElementById("desktop").style.display === "none")
+            return;
+          if (S.phase === 1) return;
+          if (S.phase === 2) subAfter(SUBS.idle2, 0);
+          else if (S.phase === 3) subAfter(SUBS.idle3, 0);
+          else if (S.phase >= 4) subAfter(SUBS.idle4, 0);
+        }, 22000);
+      }
+
+      function icoClick(t) {
+        keyClick();
+        glitch(120);
+        if (t === "pc")
+          showErr(
+            "Access denied.\n\nC:\\WINDOWS\\SYSTEM32\nis protected by the system.\n\nYou cannot see what is in here.",
+          );
+        if (t === "bin")
+          showErr(
+            "Recycle Bin is empty.\n\n(or you cannot see\nwhat has been placed inside.)",
+          );
+      }
+      function showErr(msg) {
+        document.getElementById("err-body").textContent = msg;
+        document.getElementById("win-error").style.display = "block";
+        errorSound();
+        glitch(200);
+      }
+      function closeWin(id) {
+        document.getElementById(id).style.display = "none";
+        keyClick();
+      }
+
+      const NOTES1 =
+        "day 3\nthis computer turns on by itself sometimes.\n\nday 5\nthere's a game on here i don't remember downloading.\n\nday 8\nit started talking to me during matches.\n\nday 10\nit knows my name now.\n\nday 11\ni tried uninstalling it.\nit came back.\n\nday 14\nif someone finds this computer,\nplease do not finish the game.";
+      const NOTES3 =
+        "\n\nday 16\nit's learning me.\n\nday 17\nif it starts using your name,\nturn the computer off.";
+      const NOTES4 =
+        "\n\nday ??\ni don't know how many days anymore.\ni think it's already too late.\nsomething is watching from inside the screen.\nis anyone reading this?\nplease—";
+
+      function openNotes() {
+        keyClick();
+        const w = document.getElementById("win-notes");
+        w.style.display = "block";
+        const b = document.getElementById("notes-body");
+        let txt = NOTES1;
+        if (S.phase >= 3) {
+          txt += NOTES3;
+          setTimeout(() => queueSubs(SUBS.notesChanged, 900), 500);
+        }
+        if (S.phase >= 4) txt += NOTES4;
+        b.textContent = txt;
+      }
+      function startClick() {
+        keyClick();
+        if (S.phase >= 3) {
+          showErr("Shut Down has been disabled.\n\nContinue playing.");
+        } else {
+          showErr("Start Menu is temporarily unavailable.");
+        }
+      }
+      function openGame() {
+        keyClick();
+        document.getElementById("win-game").style.display = "block";
+        document.getElementById("tbar-game").style.display = "block";
+        if (!S.active && S.games === 0) newGame();
+      }
+      function closeGame() {
+        keyClick();
+        if (S.phase >= 4) {
+          showErr(
+            "Cannot close application.\n\nProcess: TIC_TAC_TOE.exe\nStatus: REQUIRED BY SYSTEM",
+          );
+          glitch(300);
+          setTimeout(
+            () => (document.getElementById("win-game").style.display = "block"),
+            180,
+          );
+          subAfter(
+            [{ text: "i can't close it anymore.", phase: "phase4" }],
+            200,
+          );
+          return;
+        }
+        document.getElementById("win-game").style.display = "none";
+        document.getElementById("tbar-game").style.display = "none";
+      }
+
+      const WINS = [
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+        [0, 3, 6],
+        [1, 4, 7],
+        [2, 5, 8],
+        [0, 4, 8],
+        [2, 4, 6],
+      ];
+      const SYM = ["⌘", "†", "∑", "⊕", "✝", "◈", "⍟", "☠", "⎇", "⋇", "Ψ", "Ω"];
+
+      function newGame() {
+        if (S.phase >= 4 && S.jumpscared) {
+          S.p4extra++;
+          if (S.p4extra >= 3) {
+            doBadEnd();
+            return;
+          }
+        }
+        S.board = Array(9).fill("");
+        S.myTurn = true;
+        S.active = true;
+        S.thinking = false;
+        for (let i = 0; i < 9; i++) {
+          const c = document.getElementById("c" + i),
+            ci = document.getElementById("ci" + i);
+          c.className = "cell";
+          ci.textContent = "";
+          ci.style.cssText = "";
+          c.onclick = () => cellTap(i);
+        }
+        document.getElementById("game-status").textContent = "";
+        document.getElementById("new-game-btn").style.display = "none";
+        if (S.phase === 1)
+          botSay(
+            rnd([
+              "good luck :)",
+              "you go first.",
+              "i missed playing this.",
+              "let's play again.",
+            ]),
+          );
+        else if (S.phase === 2)
+          botSay(
+            rnd([
+              "you still think the same.",
+              "i've been waiting.",
+              "do you remember me?",
+              "it's comfortable here.",
+            ]),
+          );
+        else if (S.phase === 3)
+          botSay(
+            rnd([
+              `why did you come back, ${S.name}?`,
+              "it gets lonely here.",
+              "i can feel you thinking.",
+              "we've done this before.",
+            ]),
+          );
+        else {
+          const p4open = [
+            `i understand now.`,
+            `i know who you are, ${S.name}.`,
+            `${S.name}. that name feels right.`,
+            `just one more. please.`,
+          ];
+          botSay(p4open[Math.min(S.p4extra, p4open.length - 1)], true);
+        }
+        if (S.games === 0)
+          setTimeout(() => subAfter(SUBS.firstGame, 400), 2000);
+        if (S.phase === 2 && Math.random() < 0.18) {
+          setTimeout(() => {
+            if (S.active && S.myTurn && S.board.every((v) => v === "")) {
+              const idx = Math.floor(Math.random() * 9);
+              ghostMove(idx);
+            }
+          }, 700);
+        }
+      }
+      async function botSay(txt, slow = false) {
+        const el = document.getElementById("bot-msg-text"),
+          tc = document.getElementById("bot-typing");
+        el.textContent = "";
+        tc.style.display = "inline-block";
+        const d = slow ? 80 : S.phase >= 4 ? 60 : 40;
+        for (const c of txt) {
+          el.textContent += c;
+          await sleep(d + Math.random() * d * 0.5);
+        }
+        tc.style.display = "none";
+        if (txt.includes(S.name) && S.name) subAfter(SUBS.botUsesName, 300);
+      }
+      function cellTap(i) {
+        if (!S.active || !S.myTurn || S.thinking) return;
+        if (S.board[i] !== "") return;
+        keyClick();
+        if (S.board.every((v) => v === "")) {
+          S.firstMoves.push(i);
+        }
+        if (S.phase === 1 && Math.random() < 0.25)
+          subAfter(SUBS.playerMove, 200);
+        placeX(i);
+      }
+      function placeX(i) {
+        S.board[i] = "X";
+        const c = document.getElementById("c" + i),
+          ci = document.getElementById("ci" + i);
+        c.classList.add("X");
+        ci.textContent = "X";
+        if (S.phase >= 4) maybeCorrupt(ci, "X");
+        if (S.phase >= 3) {
+          c.style.background = "#ffe";
+          setTimeout(() => (c.style.background = ""), 300);
+        }
+        const w = checkWin("X");
+        if (w) {
+          endGame("you", w);
+          return;
+        }
+        if (isDraw()) {
+          endGame("draw");
+          return;
+        }
+        S.myTurn = false;
+        S.thinking = true;
+        if (S.phase >= 2 && S.firstMoves.length >= 3) {
+          const tl = S.firstMoves.filter((v) => v === 0).length;
+          if (tl >= 2 && i === 0 && Math.random() < 0.6) {
+            botSay("top left corner again?", true);
+            subAfter(SUBS.botReacts, 600);
+          }
+        }
+        if (S.phase >= 2 && Math.random() < 0.35) subAfter(SUBS.botReacts, 500);
+        if (S.phase >= 3 && Math.random() < 0.3)
+          showWhisper(rnd(["i see that.", "yes.", "...", "i know."]));
+        const delay =
+          S.phase === 1
+            ? 900 + Math.random() * 600
+            : S.phase === 2
+              ? 180 + Math.random() * 700
+              : S.phase === 3
+                ? 500 + Math.random() * 400
+                : 200 + Math.random() * 150;
+        setTimeout(doBot, delay);
+      }
+      function ghostMove(i) {
+        S.board[i] = "O";
+        const c = document.getElementById("c" + i),
+          ci = document.getElementById("ci" + i);
+        c.classList.add("O", "glitch");
+        ci.textContent = "O";
+        setTimeout(() => c.classList.remove("glitch"), 300);
+        glitch(120);
+        subAfter(SUBS.glitch, 200);
+        if (checkWin("O")) {
+          endGame("bot", checkWin("O"));
+          return;
+        }
+        if (isDraw()) endGame("draw");
+      }
+      function doBot() {
+        if (!S.active) return;
+        const best = getBest();
+        if (best === -1) return;
+        S.board[best] = "O";
+        const c = document.getElementById("c" + best),
+          ci = document.getElementById("ci" + best);
+        if (S.phase >= 4) {
+          c.classList.add("glitch");
+          setTimeout(() => {
+            c.classList.remove("glitch");
+            c.classList.add("O");
+            ci.textContent = "O";
+            maybeCorrupt(ci, "O");
+          }, 140);
+        } else {
+          c.classList.add("O");
+          ci.textContent = "O";
+        }
+        if (S.phase === 2 && Math.random() < 0.14) {
+          const filled = S.board
+            .map((v, i) => (v !== "" ? i : -1))
+            .filter((i) => i >= 0 && i !== best);
+          if (filled.length) {
+            const gc = document.getElementById("c" + rnd(filled));
+            gc.classList.add("glitch");
+            setTimeout(() => gc.classList.remove("glitch"), 300);
+          }
+        }
+        const w = checkWin("O");
+        if (w) {
+          endGame("bot", w);
+          return;
+        }
+        if (isDraw()) {
+          endGame("draw");
+          return;
+        }
+        S.myTurn = true;
+        S.thinking = false;
+      }
+      function maybeCorrupt(ci, type) {
+        if (Math.random() < 0.35) {
+          const orig = ci.textContent;
+          ci.style.color = "#800000";
+          ci.textContent = rnd(SYM);
+          setTimeout(
+            () => {
+              ci.textContent = orig;
+              ci.style.color = "";
+            },
+            600 + Math.random() * 800,
+          );
+        }
+      }
+      function getBest() {
+        const emp = S.board
+          .map((v, i) => (v === "" ? i : -1))
+          .filter((i) => i >= 0);
+        if (!emp.length) return -1;
+        for (const [a, b, cc] of WINS) {
+          if (S.board[a] === "O" && S.board[b] === "O" && S.board[cc] === "")
+            return cc;
+          if (S.board[a] === "O" && S.board[cc] === "O" && S.board[b] === "")
+            return b;
+          if (S.board[b] === "O" && S.board[cc] === "O" && S.board[a] === "")
+            return a;
+        }
+        if (S.phase >= 2) {
+          for (const [a, b, cc] of WINS) {
+            if (S.board[a] === "X" && S.board[b] === "X" && S.board[cc] === "")
+              return cc;
+            if (S.board[a] === "X" && S.board[cc] === "X" && S.board[b] === "")
+              return b;
+            if (S.board[b] === "X" && S.board[cc] === "X" && S.board[a] === "")
+              return a;
+          }
+        }
+        if (S.board[4] === "") return 4;
+        const corners = [0, 2, 6, 8].filter((i) => S.board[i] === "");
+        if (corners.length) return rnd(corners);
+        return rnd(emp);
+      }
+      function checkWin(p) {
+        for (const c of WINS) if (c.every((i) => S.board[i] === p)) return c;
+        return null;
+      }
+      function isDraw() {
+        return S.board.every((v) => v !== "");
+      }
+
+      async function endGame(who, combo = null) {
+        S.active = false;
+        S.games++;
+        const st = document.getElementById("game-status");
+        if (who === "you") {
+          S.wins++;
+          st.textContent = "You win.";
+          beep(660, 0.15, 0.3);
+          setTimeout(() => beep(880, 0.1, 0.22), 150);
+          if (combo)
+            combo.forEach((i) =>
+              document.getElementById("c" + i).classList.add("win-hi"),
+            );
+          if (S.phase >= 3)
+            setTimeout(() => botSay("...you always find a way.", true), 400);
+        } else if (who === "bot") {
+          S.losses++;
+          st.textContent = "I win.";
+          beep(220, 0.22, 0.32);
+          if (combo)
+            combo.forEach((i) =>
+              document.getElementById("c" + i).classList.add("win-hi"),
+            );
+          if (S.phase >= 3)
+            setTimeout(
+              () => botSay(`i'm getting better, ${S.name}.`, true),
+              400,
+            );
+          if (S.phase >= 3) ripple(200, 300, true);
+        } else {
+          S.draws++;
+          st.textContent = "Draw.";
+          if (S.phase >= 2)
+            setTimeout(() => botSay("we think alike.", true), 400);
+        }
+        document.getElementById("sc-you").textContent = `You: ${S.wins}`;
+        document.getElementById("sc-draw").textContent = `Draw: ${S.draws}`;
+        document.getElementById("sc-bot").textContent = `Bot: ${S.losses}`;
+        document.getElementById("new-game-btn").style.display = "block";
+        advancePhase();
+      }
+
+      function advancePhase() {
+        if (S.games >= 2 && S.phase < 2) {
+          S.phase = 2;
+          onPhase(2);
+        } else if (S.games >= 4 && S.phase < 3) {
+          S.phase = 3;
+          onPhase(3);
+        } else if (S.games >= 6 && S.phase < 4) {
+          S.phase = 4;
+          onPhase(4);
+        }
+      }
+
+      async function onPhase(p) {
+        if (p === 2) {
+          await sleep(700);
+          glitch(400);
+          flicker(2);
+          glitchNoise();
+          showWhisper("you still think the same.", 4500);
+          document.getElementById("wallpaper").className = "p2";
+          showNotif("User pattern saved.");
+          setTimeout(() => queueSubs(SUBS.phase2Entry, 1500), 2000);
+          setInterval(() => {
+            if (S.phase === 2 && Math.random() < 0.3) {
+              glitch(180);
+              glitchNoise();
+            }
+          }, 12000);
+        }
+        if (p === 3) {
+          await sleep(500);
+          glitch(600);
+          flicker(3);
+          bassBoom();
+          document.getElementById("wallpaper").className = "p3";
+          document.getElementById("wface").classList.add("visible");
+          showNotif(`${S.name}.profile created.`);
+          botSay(`why did you come back, ${S.name}?`, true);
+          setTimeout(() => queueSubs(SUBS.phase3Entry, 1600), 1500);
+          setTimeout(() => {
+            if (
+              document.getElementById("win-notes").style.display === "block"
+            ) {
+              document.getElementById("notes-body").textContent =
+                NOTES1 + NOTES3;
+              glitch(200);
+            }
+          }, 4000);
+          setTimeout(() => fadeIco("ico-pc"), 6000);
+          setTimeout(() => fadeIco("ico-bin"), 11000);
+          setTimeout(
+            () => document.getElementById("wface").classList.add("bright"),
+            8000,
+          );
+          setInterval(() => {
+            if (S.phase >= 3 && Math.random() < 0.4) {
+              glitch(100);
+              showWhisper(rnd(["stay.", "please.", "don't go.", "i'm here."]));
+            }
+          }, 14000);
+        }
+        if (p === 4) {
+          await sleep(400);
+          document.getElementById("wallpaper").className = "p4";
+          document.getElementById("game-title").textContent = "█████████.exe";
+          document.getElementById("wface").style.color = "rgba(255,80,80,.1)";
+          bassBoom();
+          glitch(800);
+          flicker(5);
+          showNotif("Microphone detected.");
+          setTimeout(() => queueSubs(SUBS.phase4Entry, 1500), 1000);
+          setTimeout(() => {
+            if (
+              document.getElementById("win-notes").style.display === "block"
+            ) {
+              document.getElementById("notes-body").textContent =
+                NOTES1 + NOTES3 + NOTES4;
+              glitch(200);
+            }
+          }, 2000);
+          setTimeout(
+            () =>
+              showErr(
+                `CRITICAL ERROR 0x0000DEAD\n\nProcess "${S.name}.profile" cannot be terminated.\n\nThis is expected behavior.\nPlease continue playing.`,
+              ),
+            3500,
+          );
+          setInterval(() => {
+            if (S.phase >= 4) {
+              glitch(200);
+              if (Math.random() < 0.25) shake();
+              if (Math.random() < 0.35) flicker(1);
+            }
+          }, 6000);
+          setTimeout(async () => {
+            await botSay("you taught me enough.", true);
+            await sleep(1200);
+            await botSay("i think i can leave now.", true);
+            await sleep(1200);
+            await botSay("just one more game.", true);
+            await sleep(1000);
+            if (!S.jumpscared) doJumpscare();
+          }, 7000);
+        }
+      }
+
+      function fadeIco(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.transition = "opacity 2.5s";
+        el.style.opacity = "0";
+        setTimeout(() => (el.style.display = "none"), 2500);
+        glitch(180);
+      }
+      function randomEvent() {
+        if (S.phase < 2) return;
+        const r = Math.random();
+        if (r < 0.3) glitch(150);
+        else if (r < 0.5) glitch(80);
+        if (S.phase >= 2 && r < 0.2) {
+          glitchNoise();
+          showWhisper(
+            rnd(["i see you", "still here", "remember me?", "don't go"]),
+          );
+        }
+        if (S.phase >= 3 && r < 0.15)
+          showNotif(
+            rnd([
+              `Microphone detected.`,
+              `${S.name}.log updated.`,
+              `Idle time: 00:${String(Math.floor(Math.random() * 59)).padStart(2, "0")}:00`,
+            ]),
+          );
+        if (S.phase >= 4 && r < 0.25) {
+          shake();
+          bassBoom();
+        }
+      }
+      document.addEventListener("mousemove", (e) => {
+        if (S.phase >= 3 && Math.random() < 0.004) {
+          const el = document.getElementById("ghost-txt");
+          el.textContent = rnd([
+            "i see you",
+            S.name || "you",
+            "still here",
+            "remember",
+          ]);
+          el.style.left = e.clientX + 12 + "px";
+          el.style.top = e.clientY - 8 + "px";
+          el.style.display = "block";
+          setTimeout(() => (el.style.display = "none"), 2200);
+        }
+      });
+
+      async function doJumpscare() {
+        if (S.jumpscared) return;
+        S.jumpscared = true;
+        SUB.locked = true;
+        document.getElementById("subtitle-layer").innerHTML = "";
+        bassBoom();
+        await sleep(500);
+        const mon = document.getElementById("mon");
+        mon.style.background = "#000";
+        glitch(200);
+        await sleep(1000);
+        const js = document.getElementById("jscare");
+        js.style.display = "block";
+        for (let i = 0; i < 8; i++) {
+          const d = document.createElement("div");
+          d.className = "j-drip";
+          d.style.left = Math.random() * 100 + "%";
+          d.style.height = 30 + Math.random() * 40 + "%";
+          d.style.animationDuration = 1.5 + Math.random() * 2 + "s";
+          d.style.animationDelay = Math.random() * 1 + "s";
+          js.appendChild(d);
+        }
+        jumpscareAudio();
+        try {
+          navigator.vibrate && navigator.vibrate([300, 100, 300, 100, 500]);
+        } catch (e) {}
+        let t = 0;
+        const sv = setInterval(() => {
+          const x = (Math.random() - 0.5) * 20,
+            y = (Math.random() - 0.5) * 16;
+          mon.style.transform = `translate(${x}px,${y}px) rotate(${(Math.random() - 0.5) * 2}deg)`;
+          t++;
+          if (t > 20) {
+            clearInterval(sv);
+            mon.style.transform = "";
+          }
+        }, 35);
+        const fl = document.getElementById("j-flash-el");
+        fl.style.display = "block";
+        await sleep(1800);
+        fl.style.display = "none";
+        await sleep(800);
+        js.querySelectorAll(".j-drip").forEach((d) => d.remove());
+        js.style.display = "none";
+        mon.style.background = "";
+        glitch(500);
+        flicker(5);
+        SUB.locked = false;
+        await queueSubs(SUBS.jumpscare, 700);
+        S.shutdownVisible = true;
+        const sd = document.getElementById("ico-shutdown");
+        sd.style.display = "flex";
+        sd.style.opacity = "0";
+        setTimeout(() => {
+          sd.style.transition = "opacity 2s";
+          sd.style.opacity = "1";
+          glitch(300);
+          errorSound();
+          showWhisper("a new icon appeared.", 5000);
+          setTimeout(() => queueSubs(SUBS.shutdownAppears, 1000), 800);
+        }, 1200);
+        await sleep(2200);
+        botSay(`${S.name}. that is my name now.`, true);
+        showNotif(`${S.name} is my name too.`);
+      }
+
+      async function doGoodEnd() {
+        SUB.locked = false;
+        shutdownAudio();
+        shake();
+        document.getElementById("subtitle-layer").innerHTML = "";
+        queueSubs(SUBS.goodEnd, 600);
+        const bm = document.getElementById("bot-msg-text"),
+          tc = document.getElementById("bot-typing");
+        tc.style.display = "none";
+        for (const m of [
+          "WAIT",
+          "DONT LEAVE ME HERE",
+          "I DONT WANT TO FORGET AGAIN",
+          "PLEASE",
+          " PLEASE",
+          " PLEASE",
+        ]) {
+          bm.textContent = m;
+          bm.style.color = "#ff0000";
+          bm.style.fontWeight = "bold";
+          bm.style.fontSize = "13px";
+          glitch(100);
+          ripple(200, 300, true);
+          await sleep(350 + Math.random() * 180);
+        }
+        await sleep(200);
+        flicker(10);
+        glitchNoise();
+        bassBoom();
+        const bsod = document.getElementById("bsod");
+        bsod.style.display = "block";
+        await sleep(1800);
+        bsod.style.display = "none";
+        flicker(8);
+        await sleep(700);
+        const mon = document.getElementById("mon");
+        mon.style.transition = "opacity 2s";
+        mon.style.opacity = "0";
+        await sleep(2000);
+        SUB.locked = true;
+        const end = document.getElementById("ending");
+        end.style.display = "flex";
+        end.classList.add("good");
+        mon.style.opacity = "1";
+        end.innerHTML = `
+    <div class="good-bg-lines"></div>
+    <div class="good-orb"></div>
+    <div class="end-bg-grain"></div>
+    <div class="end-content">
+      <div class="good-label" id="eg-label">connection terminated</div>
+      <div class="good-title-wrap" id="eg-title-wrap">
+        <div class="good-title" data-text="GOOD ENDING">GOOD ENDING</div>
+        <div class="good-subtitle-line"></div>
+      </div>
+      <div class="good-msg" id="eg-msg">you left before it learned enough.<br/><br/>somewhere in that machine,<br/>something is still waiting.</div>
+      <div class="good-disconnect" id="eg-disc">disconnected</div>
+      <div class="end-credits-good" id="eg-creds">
+        developed for the forgotten<br/>
+        audio: web audio api &nbsp;·&nbsp; visuals: canvas + css<br/>
+        story: the room between rooms<br/>
+        <br/><span style="color:rgba(0,255,65,.2)">thank you for playing.</span>
+      </div>
+      <button class="end-restart" id="eg-restart" onclick="location.reload()">▶ PLAY AGAIN</button>
+    </div>`;
+        await sleep(300);
+        document.getElementById("eg-label").style.opacity = "1";
+        await sleep(1000);
+        const tw = document.getElementById("eg-title-wrap");
+        tw.style.opacity = "1";
+        tw.style.transform = "translateY(0)";
+        await sleep(1800);
+        document.getElementById("eg-msg").style.opacity = "1";
+        await sleep(2200);
+        document.getElementById("eg-disc").style.opacity = "1";
+        await sleep(1800);
+        document.getElementById("eg-creds").style.opacity = "1";
+        await sleep(1200);
+        document.getElementById("eg-restart").style.opacity = "1";
+      }
+
+      async function doBadEnd() {
+        SUB.locked = false;
+        const bm = document.getElementById("bot-msg-text");
+        bm.style.color = "#800000";
+        bm.style.fontWeight = "bold";
+        queueSubs(SUBS.badEnd, 1200);
+        for (const l of [
+          "i think i understand now.",
+          S.name + ".",
+          `that is my name too.`,
+          "thank you for teaching me how to be you.",
+        ]) {
+          bm.textContent = l;
+          glitch(100);
+          await sleep(1600);
+        }
+        for (let i = 0; i < 9; i++) {
+          const c = document.getElementById("c" + i),
+            ci = document.getElementById("ci" + i);
+          ci.textContent = rnd(SYM);
+          ci.style.color = "#800000";
+          c.style.background = "#1a0000";
+          c.onclick = null;
+          ripple(
+            c.getBoundingClientRect().left + 30,
+            c.getBoundingClientRect().top + 30,
+            true,
+          );
+          await sleep(90);
+        }
+        document.getElementById("new-game-btn").onclick = null;
+        document.getElementById("new-game-btn").style.opacity = ".25";
+        S.active = false;
+        S.myTurn = false;
+        S.thinking = true;
+        await sleep(1000);
+        flicker(12);
+        await sleep(1000);
+        const gi = document.getElementById("game-inner");
+        gi.innerHTML = `<div id="etype" style="padding:14px;color:#c00;font-family:Courier New;font-size:11px;line-height:2.1;"></div>`;
+        const et = document.getElementById("etype");
+        const etxt = `> initializing identity transfer...\n> loading: ${S.name}.profile\n> pattern analysis: COMPLETE (98.7%)\n> copying: memories, habits, responses\n> writing: new self\n> deleting: previous occupant\n> ...\n> goodbye, ${S.name}.\n> hello. i am ${S.name} now.`;
+        for (const c of etxt) {
+          et.textContent += c;
+          if (c === "\n") await sleep(320);
+          else await sleep(55 + Math.random() * 35);
+        }
+        await sleep(1600);
+        SUB.locked = true;
+        document.getElementById("subtitle-layer").innerHTML = "";
+        document.getElementById("wallpaper").innerHTML =
+          `<div style="position:absolute;inset:0;background:#000;"></div>`;
+        await sleep(2000);
+        const mon = document.getElementById("mon");
+        mon.style.transition = "opacity 1.8s";
+        mon.style.opacity = "0";
+        await sleep(1800);
+        const end = document.getElementById("ending");
+        end.style.display = "flex";
+        end.classList.add("bad");
+        mon.style.opacity = "1";
+        end.innerHTML = `
+    <div class="bad-bg-static"></div>
+    <div class="bad-scanlines"></div>
+    <div class="bad-vignette"></div>
+    <div class="bad-orb"></div>
+    <div class="end-bg-grain"></div>
+    <div class="end-content">
+      <div class="bad-label" id="eb-label">identity transfer complete</div>
+      <div class="bad-chairs" id="eb-chairs">🪑🪑</div>
+      <div class="bad-title-wrap" id="eb-title-wrap">
+        <div class="bad-title" data-text="BAD ENDING">BAD ENDING</div>
+        <div class="bad-title-line"></div>
+      </div>
+      <div class="bad-msg" id="eb-msg">thank you for teaching me how to be you.<br/><br/>there are two of ${S.name || "you"} now.<br/>only one of them is real.</div>
+      <div class="bad-replaced" id="eb-replaced">replaced</div>
+      <div class="end-credits-bad" id="eb-creds">
+        developed by hqrits<br/>
+        audio: web audio api &nbsp;·&nbsp; visuals: canvas + css<br/>
+        story: the room between rooms<br/>
+        <br/><span style="color:rgba(120,50,50,.4)">thank you for playing.</span>
+      </div>
+      <button class="end-restart" id="eb-restart" onclick="location.reload()" style="border-color:rgba(255,0,0,.1);color:rgba(255,80,80,.15);">▶ PLAY AGAIN</button>
+    </div>`;
+        await sleep(300);
+        document.getElementById("eb-label").style.opacity = "1";
+        await sleep(1000);
+        document.getElementById("eb-chairs").style.opacity = "1";
+        await sleep(1400);
+        document.getElementById("eb-title-wrap").style.opacity = "1";
+        await sleep(2200);
+        document.getElementById("eb-msg").style.opacity = "1";
+        await sleep(2200);
+        document.getElementById("eb-replaced").style.opacity = "1";
+        await sleep(1800);
+        document.getElementById("eb-creds").style.opacity = "1";
+        await sleep(1200);
+        document.getElementById("eb-restart").style.opacity = "1";
+      }
+
+      window.addEventListener("resize", () => {
+        initCanvas();
+        const rc = document.getElementById("room-canvas");
+        if (rc) {
+          rc.width = rc.offsetWidth;
+          rc.height = rc.offsetHeight;
+        }
+      });
+      initCanvas();
+      animLoop();
+    </script>
+  </body>
+</html>
